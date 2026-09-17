@@ -50,7 +50,6 @@ To build a pure-python package:
     p = pipcl.Package(
             'mypackage',    # Name of package.
             '1.2.3',        # Package version.
-            pure=True,      # Pure python package.
             summary = 'My package',
             description = 'README.md',
             fn_build = build,
@@ -200,8 +199,7 @@ Environment variables
     * Note that this only works if ``get_requires_for_build_wheel()`` is defined in setup.py
       *before* it calls ``pipcl.Package()``.
   
-  For more information see file:src/pipcl.py, class ``Package``,
-  method ``__init__()``, args ``version`` and ``requires_dist``.
+  For more information see file:src/pipcl.py `version_override()`.
 
 * ``PIPCL_PREBUILT_WHEEL_<packagae-name>``
 
@@ -223,7 +221,37 @@ Other
 Changelog
 ---------
 
-**Version 13**
+**Version 14** ()
+
+* Added experimental support for Python abi-tag ``abi.abi3t``.
+* Automatically detect whether a package is pure-python or not from the
+  filenames returned from ``fn_build()``. (One can still set ``pure``
+  explicitly.)
+* Changed docstring examples to work with free-threading python.
+* PIPCL_CHANGE_VERSIONS:
+  
+  * Fixed documentation examples.
+  * Allow separation of items with commas as well as newlines.
+  * Removed/changed version_override*() fns.
+* Added sphinx docs to pipcl wheel and install.
+  
+  When building/installing pipcl, sphinx docs will be built and put in the
+  ``pipcl/docs/`` directory.
+
+  Disabled if PIPCL_BUILD_DOCS=0 in environment.
+* pipcl.git_info() - also detect detached head.
+* pipcl.run() - added ``<doit>`` arg.
+* pipcl.piprepo() - new, creates pypi-style simple repository in wheelhouse directory.
+* pipcl.Package: move to metadata version 2.4.
+  
+  * New arg ``dynamic``.
+  * New arg ``license_expression``.
+  * New metadata item ``license_file`` is added automatically,
+    by detecting ``fn_build()`` returning ``to_`` that starts with
+    ``$dist-info/licenses/``.
+
+
+**Version 13** (2026-09-01)
 
 * Added missing ``<cpu>`` arg to ``pipcl.wdev.windows_vs()``.
 * ``pipcl.version_to_tuple()`` now also accepts a sequence as well as a string.
@@ -234,6 +262,7 @@ Changelog
 * ``pipcl.run()``: added ``<cwd>`` arg.
 * Add support for getting wheel from external location - see `Environment variables`_
   ``PIPCL_PREBUILT_WHEEL_<packagae-name>``.
+
 
 **Version 12** (2026-07-09)
 
