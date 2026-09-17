@@ -109,6 +109,7 @@ class Package:
         ...                         path_i = 'foo.i',
         ...                         outdir = 'build',
         ...                         source_extra = 'wibble.c',
+        ...                         nogil = True,
         ...                         )
         ...                 return [
         ...                         ('build/foo.py', 'foo/__init__.py'),
@@ -435,8 +436,8 @@ class Package:
                     For example if foo/ contains a package called foo that uses
                     pipcl, then this:
                         $ export PIPCL_CHANGE_VERSIONS='
-                        > ^foo$ 1.2.3.4
-                        > ^bar$ 3.4.5
+                        > ^foo$ ==1.2.3.4
+                        > ^bar$ ==3.4.5
                         '
                         $ pip wheel foo/
                         ...
@@ -640,6 +641,13 @@ class Package:
                 Limited API. We use the version of `sys.executable` to define
                 `Py_LIMITED_API` when compiling extensions, and use ABI tag
                 `abi3` in the wheel name if argument `tag_abi` is None.
+                
+                Experimental:
+                    If running on free-threading python and py_limited_api is set:
+                    * We use abi-tag `abi.abit3` as described in
+                      https://docs.python.org/3.15/c-api/stable.html#stable-abi.
+                    * We run `swig -abi3t`, which is currently only available
+                      in a swig PR.
             
             tag_python:
                 First element of wheel tag defined in PEP-425. If None we use
@@ -764,7 +772,7 @@ class Package:
         log(f'{PIPCL_CHANGE_VERSIONS=}')
         if PIPCL_CHANGE_VERSIONS:
             # Override package version.
-            name2, version2 = version_override(self.name, PIPCL_CHANGE_VERSIONS)
+            name2, version2 = version_override_single(self.name, PIPCL_CHANGE_VERSIONS)
             if name2:
                 assert name2 == self.name
                 assert version2.startswith('==')
@@ -1090,23 +1098,10 @@ class Package:
         '''
         ABI tag.
         '''
-        Py_GIL_DISABLED = sysconfig.get_config_var('Py_GIL_DISABLED')
         if self.tag_abi_:
             return self.tag_abi_
-        elif self.pure:
-            return 'none'
-        elif self.py_limited_api:
-            assert Py_GIL_DISABLED != 1, \
-                    f'{self.py_limited_api=} and {Py_GIL_DISABLED=} are not supported together as of 2026-02-20, e.g. see PEP 803 and PEP 809.'
-            return 'abi3'
-        elif Py_GIL_DISABLED == 1:
-            ret = ''
-            ret += 'cp'
-            ret += ''.join(platform.python_version().split('.')[:2])
-            ret += 't'
-            return ret
         else:
-            return 'none'
+            return _tag_abi(pure=self.pure, py_limited_api=self.py_limited_api)
 
     def tag_platform(self):
         '''
@@ -1813,7 +1808,7 @@ def make_overrides(overrides):
         return ret
 
 
-def version_override(name, overrides):
+def version_override_single(name, overrides):
     '''
     If <overrides> has a match for <name>, we return (name, suffix), e.g.
     ('foo', '==1.2.3'). Otherwise return (None, None).
@@ -1840,7 +1835,7 @@ def version_override_multiple(names, overrides):
     overrides2 = make_overrides(overrides)
     names2 = list()
     for name in names:
-        name2, suffix = version_override(name, overrides2)
+        name2, suffix = version_override_single(name, overrides2)
         if name2:
             names2.append(f'{name2}{suffix}')
         else:
@@ -1848,6 +1843,13 @@ def version_override_multiple(names, overrides):
     if names2 != names:
         log(f'Changing {names=} to {names2=}.')
     return names2
+
+
+def version_override_(name):
+    PIPCL_CHANGE_VERSIONS = os.environ.get('PIPCL_CHANGE_VERSIONS')
+    name, suffix = version_override_single(name, PIPCL_CHANGE_VERSIONS)
+    if name:
+        return suffix
 
 
 def build_extension(
@@ -2042,6 +2044,10 @@ def build_extension(
         swig_includes_extra = swig_includes_extra.strip()
     deps_path = f'{path_cpp}.d'
     prerequisites_swig2 = _get_prerequisites( deps_path)
+    # We use `swig -abi3t` if building for stable abi and free-threading python.
+    # As of 2026-09-17 `swig -abi3t` is not yet available - see https://github.com/swig/swig/pull/3551.
+    #
+    abi3t = _tag_abi(pure=False, py_limited_api=py_limited_api) == 'abi3.abi3t'
     run_if(f'''
             {swig}
                 -Wall
@@ -2052,6 +2058,7 @@ def build_extension(
                 -o {path_cpp}
                 -MD -MF {deps_path}
                 {'-nogil' if nogil else ''}
+                {'-abi3t' if abi3t else ''}
                 {_flags( includes, '-I')}
                 {swig_includes_extra}
                 {path_i}
@@ -2262,6 +2269,29 @@ def any_cpp(source_paths):
             return True
 
 
+def _tag_abi(*, pure, py_limited_api):
+    '''
+    Returns tag_abi for current python.
+    '''
+    Py_GIL_DISABLED = sysconfig.get_config_var('Py_GIL_DISABLED')
+    pvt = python_version_tuple()
+    if pure:
+        return 'none'
+    elif py_limited_api:
+        if Py_GIL_DISABLED:
+            # https://docs.python.org/3.15/c-api/stable.html#stable-abi
+            assert pvt >= (3, 15), f'Limited api with free-threading requires python>=3.15, but {platform.python_version()=}.'
+            return 'abi3.abi3t'
+        else:
+            return 'abi3'
+    else:
+        ret = 'cp'
+        ret += ''.join(platform.python_version().split('.')[:2])
+        if Py_GIL_DISABLED:
+            ret += 't'
+        return ret
+
+
 def compiler_command(
         *,
         includes=None,
@@ -2279,6 +2309,10 @@ def compiler_command(
         ):
     '''
     Returns generic compiler and linker commands. Used by `build_extension()`.
+    
+    If <py_limited_api> is true and current python is free-threading, then we
+    build for abi3t (but in this case we assert fail if python version is <
+    3.15 because abi3t is only supported in python-3.15 and later).
     
     Args:
         includes:
@@ -2320,7 +2354,14 @@ def compiler_command(
     includes_text = _flags( includes, '-I')
     defines_text = _flags( defines, '-D')
 
-    py_limited_api2 = current_py_limited_api() if py_limited_api else None
+    py_limited_api_str = ''
+    py_limited_api_t_str = ''
+    define_prefix = '/D' if windows() else '-D'
+    tag_abi = _tag_abi(pure=False, py_limited_api=py_limited_api)
+    if tag_abi in ('abi3', 'abi3.abi3t'):
+        py_limited_api_str = f'{define_prefix}Py_LIMITED_API={current_py_limited_api()}'
+    if tag_abi == 'abi3.abi3t':
+        py_limited_api_t_str = f'{define_prefix}Py_TARGET_ABI3T={current_py_limited_api()}'
     
     if cpp is None:
         cpp = any_cpp(source_paths)
@@ -2343,8 +2384,6 @@ def compiler_command(
         T = '/Tp' if cpp else '/Tc'
         optimise2 = '/DNDEBUG /O2' if optimise else '/D_DEBUG'
         debug2 = '/Zi' if debug else ''
-        py_limited_api3 = f'/DPy_LIMITED_API={py_limited_api2}' if py_limited_api2 else ''
-        
         compiler_command = textwrap.dedent(f'''
                 {compiler_command}
                     # General:
@@ -2375,7 +2414,8 @@ def compiler_command(
                     {compiler_extra}
                     {compiler_extra_cpp}
 
-                    {py_limited_api3}
+                    {py_limited_api_str}
+                    {py_limited_api_t_str}
                 ''')
         for source_path in source_paths:
             compiler_command += f'    {T}{source_path}\n'
@@ -2385,7 +2425,6 @@ def compiler_command(
             general_flags += ' -g'
         if optimise:
             general_flags += ' -O2 -DNDEBUG'
-        py_limited_api3 = f'-DPy_LIMITED_API={py_limited_api2}' if py_limited_api2 else ''
         
         compiler_command = textwrap.dedent(f'''
                 {compiler_command}
@@ -2396,7 +2435,8 @@ def compiler_command(
                     {defines_text}
                     {compiler_extra}
                     {compiler_extra_cpp if cpp else ''}
-                    {py_limited_api3}
+                    {py_limited_api_str}
+                    {py_limited_api_t_str}
                     -c
                     -o {path_o}
                 ''')
