@@ -42,6 +42,7 @@ import hashlib
 import inspect
 import io
 import os
+import packaging.licenses
 import packaging.requirements
 import pickle
 import platform
@@ -361,7 +362,7 @@ class Package:
             https://packaging.python.org/specifications/source-distribution-format/
     '''
     
-    _metadata_version = '2.1'
+    _metadata_version = '2.4'
     
     def __init__(self,
             name,
@@ -373,9 +374,12 @@ class Package:
             description = None,
             description_content_type = None,
             download_url = None,
+            dynamic = None,
             home_page = None,
             keywords = None,
             license = None, # pylint: disable=redefined-builtin
+            license_expression = None,
+            #license_file = None    # Implemented separately.
             maintainer = None,
             maintainer_email = None,
             platform = None,    # pylint: disable=redefined-outer-name
@@ -415,6 +419,7 @@ class Package:
             name:
                 Used for metadata `Name`.
                 A string, the name of the Python package.
+                https://packaging.python.org/en/latest/specifications/core-metadata/#name
             
             version:
                 Used for metadata `Version`.
@@ -450,14 +455,19 @@ class Package:
 
                     Note that if <package-name-regex> is not in the form `^...$`,
                     it may match extra unintended package names.
+                
+                https://packaging.python.org/en/latest/specifications/core-metadata/#version
             
             author:
                 Used for metadata `Author`.
                 Author name.
+                
+                https://packaging.python.org/en/latest/specifications/core-metadata/#author
             
             author_email:
                 Used for metadata `Author-email`.
-                Author email.
+                
+                https://packaging.python.org/en/latest/specifications/core-metadata/#author-email
             
             classifier:
                 Used for metadata `Classifier`.
@@ -465,12 +475,16 @@ class Package:
 
                 * https://pypi.org/pypi?%3Aaction=list_classifiers
                 * https://pypi.org/classifiers/
+                
+                https://packaging.python.org/en/latest/specifications/core-metadata/#classifier-multiple-use
             
             description:
                 Used for metadata `Description`.
                 A string. If contains newlines, a detailed description of the
                 package. Otherwise the path of a file containing the detailed
                 description of the package.
+                
+                https://packaging.python.org/en/latest/specifications/core-metadata/#description
             
             description_content_type:
                 Used for metadata `Description-Content-Type`.
@@ -478,49 +492,83 @@ class Package:
                 `text/markdown; variant=GFM`.
                 If not specified we try to infer a value from <description>
                 file suffix.
+                
+                https://packaging.python.org/en/latest/specifications/core-metadata/#description-content-type
             
             download_url:
                 Used for metadata `Download-URL`.
                 Where this version can be downloaded from.
                 Deprecated since metadata-1.2 - use project_url.
+                
+                https://packaging.python.org/en/latest/specifications/core-metadata/#download-url
+            
+            dynamic:
+                Used for metadata `Dynamic`.
+                
+                https://packaging.python.org/en/latest/specifications/core-metadata/#dynamic-multiple-use
             
             home_page:
                 Used for metadata `Home-page`.
                 URL of home page.
                 Deprecated since metadata-1.2 - use project_url.
+                
+                https://packaging.python.org/en/latest/specifications/core-metadata/#home-page
             
             keywords:
                 Used for metadata `Keywords`.
                 A string containing comma-separated keywords.
+                
+                https://packaging.python.org/en/latest/specifications/core-metadata/#keywords
             
             license:
+                Deprecated, use license_expression.
+                
                 Used for metadata `License`.
                 A string containing the license text. Written into metadata
                 file `COPYING`. Is also written into metadata itself if not
                 multi-line.
+                
+                https://packaging.python.org/en/latest/specifications/core-metadata/#license
+            
+            license_expression:
+                Used for metadata `License-Expression`.
+                A string.
+                
+                https://packaging.python.org/en/latest/specifications/core-metadata/#license-expression
+            
+            # license_file:
+            # There is no `license_file` arg; instead see 'Metadata `License-File`' below.
             
             maintainer:
                 Used for metadata `Maintainer`.
-                Maintainer.
-            
+                
+                https://packaging.python.org/en/latest/specifications/core-metadata/#maintainer
+                
             maintainer_email:
                 Used for metadata `Maintainer-email`.
                 Maintainer email.
+                
+                https://packaging.python.org/en/latest/specifications/core-metadata/#maintainer-email
             
             platform:
                 Used for metadata `Platform`.
                 A string or list of strings.
+                
+                https://packaging.python.org/en/latest/specifications/core-metadata/#platform-multiple-use
             
             project_url:
                 Used for metadata `Project-URL`.
                 A string or list of strings, each of the form: `{name}, {url}`.
                 Well-known names include: homepage, source, documentation,
-                issues; for more details, see:
+                issues.
+                
                 https://packaging.python.org/en/latest/specifications/well-known-project-urls/#well-known-project-urls
             
             provides_extra:
                 Used for metadata `Provides-Extra`.
                 A string or list of strings.
+                
+                https://packaging.python.org/en/latest/specifications/core-metadata/#provides-extra-multiple-use
             
             requires_dist:
                 Used for metadata `Requires-Dist`.
@@ -530,22 +578,31 @@ class Package:
                 If environment variable PIPCL_CHANGE_VERSIONS is set, version
                 numbers for matching items in <requires_dist> will be
                 overridden - see description of <version> for details.
+                
+                https://packaging.python.org/en/latest/specifications/core-metadata/#requires-dist-multiple-use
             
             requires_external:
                 Used for metadata `Requires-External`.
                 A string or list of strings.
+                
+                https://packaging.python.org/en/latest/specifications/core-metadata/#requires-external-multiple-use
             
             requires_python:
                 Used for metadata `Requires-Python`.
                 A string or list of strings.
+                
+                https://packaging.python.org/en/latest/specifications/core-metadata/#requires-python
             
             summary:
                 Used for metadata `Summary`.
                 A string, short description of the package.
+                https://packaging.python.org/en/latest/specifications/core-metadata/#summary
             
             supported_platform:
                 Used for metadata `Supported-Platform`.
                 A string or list of strings.
+                
+                https://packaging.python.org/en/latest/specifications/core-metadata/#supported-platform-multiple-use
 
             entry_points:
                 A string specifying *.dist-info/entry_points.txt, for
@@ -553,9 +610,7 @@ class Package:
 
                     [console_scripts]
                     foo_cli = foo.__main__:main
-
-                See: https://packaging.python.org/en/latest/specifications/entry-points/
-                
+               
                 Alternatively one can specify a dict similar to that supported
                 by setuptools (see
                 https://setuptools.pypa.io/en/latest/userguide/entry_point.html)::
@@ -566,6 +621,9 @@ class Package:
                             'foo_cli = foo.__main__:main',
                         ],
                     }
+
+                https://packaging.python.org/en/latest/specifications/entry-points/
+                
 
             fn_build:
                 A function taking no args, or a single `config_settings` dict
@@ -671,6 +729,17 @@ class Package:
             wheel_compression:
                 Used as `zipfile.ZipFile()`'s `compression` parameter when
                 creating wheels.
+            
+            wheel_compresslevel:
+                See zipfile.ZipFile()'s `compresslevel` arg.
+        
+        Metadata `License-File`:
+            This is not specified with a `license_file` argument.
+            
+            Instead we add a 'License-File' item for each `to_` paths (from
+            `fn_build()`) that starts with $dist-info/licenses/.
+            
+            https://packaging.python.org/en/latest/specifications/core-metadata/#license-file-multiple-use
 
         Occurrences of `None` in lists are ignored.
         '''
@@ -686,26 +755,35 @@ class Package:
 
         assert_str( name)
         assert_str( version)
-        assert_str_or_multi( platform)
-        assert_str_or_multi( supported_platform)
-        assert_str( summary)
-        assert_str( description)
-        assert_str( description_content_type)
-        assert_str( keywords)
-        assert_str( home_page)
-        assert_str( download_url)
+        
         assert_str( author)
         assert_str( author_email)
+        assert_str_or_multi( classifier)
+        assert_str( description)
+        assert_str( description_content_type)
+        assert_str( download_url)
+        assert_str( dynamic)
+        assert_str( home_page)
+        assert_str( keywords)
+        assert_str( license)
+        assert_str( license_expression)
+        
+        if license_expression:
+            license_expression = packaging.licenses.canonicalize_license_expression(license_expression)
+        
+        #assert_str_or_multi( license_file)
         assert_str( maintainer)
         assert_str( maintainer_email)
-        assert_str( license)
-        assert_str_or_multi( classifier)
-        assert_str_or_multi( requires_dist)
-        assert_str_or_multi( requires_python)
-        assert_str_or_multi( requires_external)
+        assert_str_or_multi( platform)
         assert_str_or_multi( project_url)
         assert_str_or_multi( provides_extra)
+        assert_str_or_multi( requires_dist)
+        assert_str_or_multi( requires_external)
+        assert_str_or_multi( requires_python)
+        assert_str( summary)
+        assert_str_or_multi( supported_platform)
         
+        # https://packaging.python.org/en/latest/specifications/name-normalization/#name-format
         assert re.match('^([A-Z0-9]|[A-Z0-9][A-Z0-9._-]*[A-Z0-9])\\Z', name, re.IGNORECASE), (
                 f'Invalid package name'
                 f' (https://packaging.python.org/en/latest/specifications/name-normalization/)'
@@ -717,6 +795,8 @@ class Package:
                 f'Bad name: {name!r}'
 
         _assert_version_pep_440(version)
+        
+        self._license_files = set()
 
         # https://packaging.python.org/en/latest/specifications/binary-distribution-format/
         if tag_python:
@@ -728,36 +808,44 @@ class Package:
 
         self.name = name
         self.version = version
-        self.pure = pure
-        self.platform = platform
-        self.supported_platform = supported_platform
-        self.summary = summary
-        self.description = description
-        self.description_content_type = description_content_type
-        self.keywords = keywords
-        self.home_page = home_page
-        self.download_url = download_url
+        
         self.author = author
         self.author_email = author_email
+        self.classifier = classifier
+        self.description = description
+        self.description_content_type = description_content_type
+        self.download_url = download_url
+        self.dynamic = dynamic
+        self.home_page = home_page
+        self.keywords = keywords
+        self.license = license
+        self.license_expression = license_expression
+        #self.license_file = license_file
         self.maintainer = maintainer
         self.maintainer_email = maintainer_email
-        self.license = license
-        self.classifier = classifier
-        self.requires_dist = requires_dist
-        self.requires_python = requires_python
-        self.requires_external = requires_external
+        self.platform = platform
         self.project_url = project_url
         self.provides_extra = provides_extra
+        self.requires_dist = requires_dist
+        self.requires_external = requires_external
+        self.requires_python = requires_python
+        self.summary = summary
+        self.supported_platform = supported_platform
+        
         self.entry_points = entry_points
 
-        self.root = os.path.abspath(root if root else os.getcwd())
         self.fn_build = fn_build
         self.fn_clean = fn_clean
         self.fn_sdist = fn_sdist
+        
+        self.pure = pure
+        self.py_limited_api = py_limited_api
+        
         self.tag_python_ = tag_python
         self.tag_abi_ = tag_abi
         self.tag_platform_ = tag_platform
-        self.py_limited_api = py_limited_api
+        
+        self.root = os.path.abspath(root if root else os.getcwd())
 
         self.wheel_compression = wheel_compression
         self.wheel_compresslevel = wheel_compresslevel
@@ -1667,27 +1755,36 @@ class Package:
         for name in (
                 'Name',
                 'Version',
-                'Platform',
-                'Supported-Platform',
-                'Summary',
-                'Description-Content-Type',
-                'Keywords',
-                'Home-page',
-                'Download-URL',
+                
                 'Author',
                 'Author-email',
+                'Classifier',
+                #'Description', # Handled separately below.
+                'Description-Content-Type',
+                'Download-URL',
+                'Dynamic',
+                'Home-page',
+                'Keywords',
+                'License',
+                'License-Expression',
+                #'License-File',    # Handled by detecting files in $dist-info/licenses/.
                 'Maintainer',
                 'Maintainer-email',
-                'License',
-                'Classifier',
-                'Requires-Dist',
-                'Requires-Python',
-                'Requires-External',
+                'Platform',
                 'Project-URL',
                 'Provides-Extra',
+                'Requires-Dist',
+                'Requires-External',
+                'Requires-Python',
+                'Summary',
+                'Supported-Platform',
                 ):
             identifier = name.lower().replace( '-', '_')
             add( name, getattr( self, identifier))
+        
+        log(f'{self._license_files=}')
+        for license_file in sorted(self._license_files):
+            add('License-File', license_file)
 
         ret = ret[0]
 
@@ -1736,6 +1833,8 @@ class Package:
     def _fromto(self, p):
         '''
         Returns `(from_, (to_abs, to_rel))`.
+        
+        fixme: `to_abs` is not useful, remove it.
 
         If `p` is a string we convert to `(p, p)`. Otherwise we assert that
         `p` is a tuple `(from_, to_)` where `from_` is str/bytes and `to_` is
@@ -1771,6 +1870,9 @@ class Package:
             to_ += os.path.basename(from_)
         prefix = '$dist-info/'
         if to_.startswith( prefix):
+            prefix2 = f'{prefix}licenses/'
+            if to_.startswith(prefix2):
+                self._license_files.add(to_[len(prefix2):])
             to_ = f'{self._dist_info_dir()}/{to_[ len(prefix):]}'
         prefix = '$data/'
         if to_.startswith( prefix):
