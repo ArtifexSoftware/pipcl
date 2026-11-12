@@ -2570,11 +2570,14 @@ def macos_patch2(path_so, libpaths, libs):
     assert darwin()
     # We need to patch up references to shared libraries in `libs`.
     sublibraries = list()
+    if isinstance(libpaths, str):
+        libpaths = (libpaths,)
     for lib in () if libs is None else libs:
         for libpath in libpaths:
             found = list()
             for suffix in '.so', '.dylib':
                 path = f'{libpath}/lib{os.path.basename(lib)}{suffix}'
+                log2(f'{path=} {os.path.exists(path)=}')
                 if os.path.exists( path):
                     found.append( path)
             if found:
@@ -2668,6 +2671,8 @@ def git_info( directory):
     '''
     Returns `(sha, comment, diff, branch)`, all items are str or None if not
     available. <comment> is the first line of the commit message.
+    
+    branch='HEAD' means a detached head.
 
     directory:
         Root of git checkout.
@@ -2681,6 +2686,7 @@ def git_info( directory):
     # Defender appears to cause problems. See:
     #   https://www.reddit.com/r/sysadmin/comments/1msxc9o/git_commands_freezing_for_210_seconds_on_windows/
     #
+    detached_head = run(f'cd {directory} && git symbolic-ref -q HEAD', check=0)
     
     e, out = run_git(f'cd {directory} && git --no-pager log -1 --pretty=oneline')
     if not e:
@@ -2700,9 +2706,12 @@ def git_info( directory):
     if not e:
         diff = out
     
-    e, out = run_git(f'cd {directory} && git --no-pager rev-parse --abbrev-ref HEAD')
-    if not e:
-        branch = out.strip()
+    if detached_head:
+        branch = 'HEAD'
+    else:
+        e, out = run_git(f'cd {directory} && git --no-pager rev-parse --abbrev-ref HEAD')
+        if not e:
+            branch = out.strip()
     
     #log(f'git_info(): {directory=} {branch=} {sha=} {comment=}')
     return sha, comment, diff, branch
@@ -2968,6 +2977,8 @@ def git_get(
                 git_get('foo-local', text='git:', branch='master', remote='https://foo.bar/qwerty.git')
         depth:
             Depth of local checkout when cloning and fetching, or None.
+
+            If false (e.g. None or 0), the depth is unlimited.
         env_extra:
             Dict of extra name=value environment variables to use whenever we
             run git.
@@ -3182,6 +3193,7 @@ def run(
         out=None,
         tee=None,
         log=None,
+        doit=True,
         ):
     '''
     Runs a command using `subprocess.run()`.
@@ -3238,6 +3250,10 @@ def run(
             Name of file to also write to. We refuse to overwrite existing file.
         log:
             If true we write to `pipcl.log()`. This is the default.
+        doit:
+            If false, we do not run the command, but still describe the command
+            we would have run if <verbose> is true, and return with stdout=''
+            and returncode=0.
     
     On Windows:
         <ticker> is not supported and ignored.
@@ -3262,7 +3278,10 @@ def run(
         env.update(env_extra)
     lines = _command_lines( command)
     if verbose:
-        text = f'Running:'
+        if doit:
+            text = f'Running:'
+        else:
+            text = f'Not running ({doit=}):'
         nl = '\n    '
         text += f' {nl.join(lines)}\n'
         if env_extra:
@@ -3272,6 +3291,15 @@ def run(
         if cwd:
             text += f'with: {cwd=}\n'
         log1(text, caller=caller+1)
+
+    if not doit:
+        stdout = ''
+        returncode = 0
+        if check:
+            return stdout if capture else None
+        else:
+            return (returncode, stdout) if capture else returncode
+    
     if isinstance(command, str):
         sep = ' ' if windows() else ' \\\n'
         command2 = sep.join( lines)
@@ -3393,6 +3421,7 @@ def run(
             if not line_start:
                 write('\n')
             e = child.wait()
+            
             if timed_out and check:
                 raise subprocess.TimeoutExpired(e, command2, capture_text if capture else None)
             if check and e:
