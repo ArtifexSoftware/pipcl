@@ -439,7 +439,8 @@ class Package:
                     with '=='.
 
                     For example if foo/ contains a package called foo that uses
-                    pipcl, then this:
+                    pipcl, then this::
+                    
                         $ export PIPCL_CHANGE_VERSIONS='
                         > ^foo$ ==1.2.3.4
                         > ^bar$ ==3.4.5
@@ -608,8 +609,10 @@ class Package:
                 A string specifying *.dist-info/entry_points.txt, for
                 example::
 
+                    """
                     [console_scripts]
                     foo_cli = foo.__main__:main
+                    """
                
                 Alternatively one can specify a dict similar to that supported
                 by setuptools (see
@@ -627,32 +630,35 @@ class Package:
 
             fn_build:
                 A function taking no args, or a single `config_settings` dict
-                arg (as described in PEP-517). This should build all required
-                files and return a list of items; each item should be a tuple
-                `(from_, to_)`, or a single string `path` which is treated as
-                the tuple `(path, path)`.
+                arg (as described in PEP-517).
+                
+                * Should build all required files and return a list of items;
+                * Each item should be a tuple `(from_, to_)`,
+                  or a single string `path` which is treated as the tuple `(path, path)`.
 
-                `from_` can be a string or a `bytes`. If a string it should
-                be the path to a file; a relative path is treated as relative
-                to `root`. If a `bytes` it is the contents of the file to be
-                added.
+                `from_` can be a string or a `bytes`:
+                
+                * If a string it should be the path to a file;
+                  a relative path is treated as relative to `root`.
+                * If a `bytes` it is the contents of the file to be added.
 
                 `to_` identifies what the file should be called within a wheel
-                or when installing. If `to_` is empty or `/` we set it to the
-                leaf of `from_` (`from_` must not be a `bytes`) - i.e. we place
-                the file in the root directory of the wheel; otherwise if
-                `to_` ends with `/` the leaf of `from_` is appended to it (and
-                `from_` must not be a `bytes`).
+                or when installing:
+                
+                * If empty or `/` we set it to the leaf of `from_`
+                  (`from_` must not be a `bytes`) - i.e. we place
+                  the file in the root directory of the wheel/install.
+                * Otherwise if `to_` ends with `/`,
+                  the leaf of `from_` is appended to it
+                  (and `from_` must not be a `bytes`).
 
-                Initial `$dist-info/` in `_to` is replaced by
-                `{name}-{version}.dist-info/`; this is useful for license files
-                etc.
+                * Initial `$dist-info/` in `_to` is replaced by `{name}-{version}.dist-info/`;
+                  this is useful for license files etc.
 
-                Initial `$data/` in `_to` is replaced by
-                `{name}-{version}.data/`. We do not enforce particular
-                subdirectories, instead it is up to `fn_build()` to specify
-                specific subdirectories such as `purelib`, `headers`,
-                `scripts`, `data` etc.
+                * Initial `$data/` in `_to` is replaced by `{name}-{version}.data/`.
+                * We do not enforce particular subdirectories,
+                  instead it is up to `fn_build()` to specify specific subdirectories such as
+                  `purelib`, `headers`, `scripts`, `data` etc.
 
                 If we are building a wheel (e.g. `python setup.py bdist_wheel`,
                 or PEP-517 pip calls `self.build_wheel()`), we add file `from_`
@@ -702,6 +708,7 @@ class Package:
                 
                 Experimental:
                     If running on free-threading python and py_limited_api is set:
+                    
                     * We use abi-tag `abi.abit3` as described in
                       https://docs.python.org/3.15/c-api/stable.html#stable-abi.
                     * We run `swig -abi3t`, which is currently only available
@@ -2077,19 +2084,13 @@ def build_extension(
             being thread safe.
         return_paths:
             If true we return `(py, lib)` where `py` is path of generated .py
-            file and `lib` is path of generated shared library file.
-            
-            def build():
-                py, lib = pipcl.build_extension(...)
-                return [
-                        (py, 'mymodule/__init__.py'),
-                        (lib, 'mymodule/'),
-                        ]
+            file and `lib` is path of generated shared library file, allowing
+            simpler usage. See below.
 
     If `return_paths` is true:
         Returns `(py, lib)` where `py` is path of generated .py file and `lib`
         is path of generated shared library file; both of these will be in
-        <builddir>. This allows simpler usage like:
+        <builddir>. This allows simpler usage like::
         
             def build():
                 py, lib = pipcl.build_extension(name='mymodule', ...)
@@ -2101,7 +2102,7 @@ def build_extension(
     Otherwise (the default):
         Returns the leafname of the generated library file within `outdir`,
         e.g. `_{name}.so` on Unix or `_{name}.cp311-win_amd64.pyd` on Windows.
-        Usage is:
+        Usage is::
         
             def build():
                 so_leaf = pipcl.build_extension(name='mymodule', ...)
@@ -2436,9 +2437,10 @@ def compiler_command(
             use suffix of items in <source_paths>.
         python:
             If true:
+            
             * We include flags for using Python headers and libraries.
             * We predefine Py_GIL_DISABLED if
-              sysconfig.get_config_var('Py_GIL_DISABLED')==1 (i.e. free-thread
+              `sysconfig.get_config_var('Py_GIL_DISABLED')==1` (i.e. free-thread
               build).
         py_limited_api:
             If true we build for current Python's limited API / stable ABI.
@@ -2853,7 +2855,8 @@ def git_info_py(
             Name of variable containing git sha, or false to omit.
         prefix:
             Prefix of each variable name.
-    Example output:
+    Example output::
+    
          git_branch = 'main'
          comment = 'Add wibble'
          git_diff = ''
@@ -3305,13 +3308,14 @@ def run(
             A string command to run or list of string args to run.
 
             If a string:
-                Multiple lines in `command` are treated as a single command.
 
-                * If a line starts with `#` it is discarded.
-                * If a line contains ` #`, the trailing text is discarded.
+            * Multiple lines in `command` are treated as a single command.
+            * If a line starts with `#` it is discarded.
+            * If a line contains ` #`, the trailing text is discarded.
 
-                When running the command on Windows, newlines are replaced by
-                spaces; otherwise each line is terminated by a backslash character.
+            * When running the command on Windows,
+              newlines are replaced by spaces;
+              otherwise each line is terminated by a backslash character.
         capture:
             If true, we include the command's output in our return value.
         check:
@@ -3333,6 +3337,7 @@ def run(
             String prefix for each line of output.
 
             If true:
+            
             * We run command with stdout=subprocess.PIPE and
               stderr=subprocess.STDOUT, repetaedly reading the command's output
               and writing it with <prefix>.
@@ -3358,19 +3363,24 @@ def run(
             and returncode=0.
     
     On Windows:
-        <ticker> is not supported and ignored.
-        <prefix> and <timeout> both being true is not supported, and will raise
-        an exception.
+        
+        * <ticker> is not supported and ignored.
+        * <prefix> and <timeout> both being true is not supported,
+          and will raise an exception.
+        
         These restrictions are because the Python module `selectors` does not
         handle pipes.
     
     Returns:
-        check capture   Return
-        --------------------------
-          false false   returncode
-          false  true   (returncode, output)
-          true  false   None or raise exception
-          true   true   output or raise exception
+    
+        ======= ========  =======
+        check   capture   Return
+        ======= ========  =======
+        false   false     returncode
+        false   true      (returncode, output)
+        true    false     None or raise exception
+        true    true      output or raise exception
+        ======= ========  =======
     '''
     if env is None:
         env = os.environ
