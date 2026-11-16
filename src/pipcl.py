@@ -4394,7 +4394,7 @@ def _normalise2(name):
 
 def _assert_version_pep_440(version):
     '''
-    Asserts that <version> cconforms with PEP 440.
+    Asserts that <version> conforms with PEP 440.
     '''
     assert re.match(
                 r'^([1-9][0-9]*!)?(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*))*((a|b|rc)(0|[1-9][0-9]*))?(\.post(0|[1-9][0-9]*))?(\.dev(0|[1-9][0-9]*))?$',
