@@ -412,6 +412,7 @@ class Package:
         '''
         The initial args before `entry_points` define the
         package metadata and closely follow the definitions in:
+        
         https://packaging.python.org/specifications/core-metadata/
 
         Args:
@@ -428,7 +429,7 @@ class Package:
                 
                 Is overridden by PIPCL_CHANGE_VERSIONS if it has a match for <name>.
                 
-                * See version_override() for details.
+                * See `version_override()` for details.
                 
                 https://packaging.python.org/en/latest/specifications/core-metadata/#version
             
@@ -580,7 +581,7 @@ class Package:
                 https://packaging.python.org/en/latest/specifications/core-metadata/#supported-platform-multiple-use
 
             entry_points:
-                A string specifying *.dist-info/entry_points.txt, for
+                A string specifying ``<name>.dist-info/entry_points.txt``, for
                 example::
 
                     """
@@ -1978,10 +1979,10 @@ def build_extension(
             corresponding `.c` or `.cpp` file.
         outdir:
             Output directory for generated files:
-
-                * `{outdir}/{name}.py`
-                * `{outdir}/_{name}.so`     # Unix
-                * `{outdir}/_{name}.*.pyd`  # Windows
+            * `{outdir}/{name}.py`
+            * `{outdir}/_{name}.so`     # Unix
+            * `{outdir}/_{name}.*.pyd`  # Windows
+            
             We return the leafname of the `.so` or `.pyd` file.
         builddir:
             Where to put intermediate files, for example the .cpp file
@@ -2813,6 +2814,7 @@ def git_info_py(
     Returns python code that defines variables that contain
     information about a git checkout, typically the checkout
     that is being used to build a package.
+    
     Args:
         path:
             Path of git checkout.
@@ -3041,10 +3043,12 @@ def git_get(
             If starts with 'git:':
                 The remaining text should be a command-line
                 style string containing some or all of these args:
-                    -b|--branch <branch>
-                    -t|-tag <tag>
-                    --depth <depth>
-                    <remote>
+                
+                * -b|--branch <branch>
+                * -t|-tag <tag>
+                * --depth <depth>
+                * <remote>
+                    
                 These overrides <branch>, <tag>, <remote> and <depth>.
             Otherwise:
                 <text> is assumed to be a local directory, and we simply return
@@ -4290,7 +4294,7 @@ def fs_find_in_paths( name, paths=None, verbose=False):
 
 def fs_symlink(from_, to_):
     '''
-    Makes symbolic link from <from_> to <to_>.
+    Makes symbolic link from `from_` to `to_`.
     '''
     fs_remove(from_)
     os.symlink(to_, from_)
@@ -5138,11 +5142,12 @@ def version_to_tuple(version, replace=str):
     to an int.
     
     If an item does not convert to an int, behaviour depends on <replace>.
+    
     Args:
-        version
+        version:
             A string containing items separated by '.', or a sequence of
             strings.
-        replace
+        replace:
             Governs what we do if conversion of item to int fails:
                 None:
                     Raise.

@@ -276,6 +276,7 @@ def windows_vs_multiple(*, year=None, vsversion=None, grade=None, version=None, 
                 2019
                 2022
                 2026
+            
             These map to visual studio versions 15, 16, 17 and 18.
             Must not be specified with <vsversion>.
         vsversion:
@@ -302,7 +303,7 @@ def windows_vs_multiple(*, year=None, vsversion=None, grade=None, version=None, 
         cpu:
             None or a `WindowsCpu` instance.
       
-      Example vswhere.exe information about a vs install:
+      Example `vswhere.exe` information about a vs install::
       
           {
             "instanceId": "c5be8a09",
@@ -356,7 +357,6 @@ def windows_vs_multiple(*, year=None, vsversion=None, grade=None, version=None, 
               "setupEngineFilePath": "C:\\Program Files (x86)\\Microsoft Visual Studio\\Installer\\setup.exe"
             }
           }
-    
     '''
     year = year or os.environ.get('WDEV_VS_YEAR')
     grade = grade or os.environ.get('WDEV_VS_GRADE')
@@ -400,6 +400,7 @@ def windows_vs(*, year=None, grade=None, version=None, directory=None, cpu=None,
     '''
     Returns best matching WindowsVS.
     Args are same as windows_vs_multiple().
+    
     check:
         If true (the default) we raise exception if not found, otherwise we return None.
     '''
@@ -442,6 +443,7 @@ class WindowsCpu:
             `x64`, `Win32`, `arm64` etc, e.g. for use in `/Build Release|x64`.
         .windows_suffix
             `64` or empty string.
+    
     ARM members are not fixed yet.
     '''
     def __init__(self, name=None):
