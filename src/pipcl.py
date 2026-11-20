@@ -426,36 +426,9 @@ class Package:
                 A string, the version of the Python package. Also see PEP-440
                 `Version Identification and Dependency Specification`.
                 
-                Special handling of PIPCL_CHANGE_VERSIONS:
-                    If environment variable PIPCL_CHANGE_VERSIONS is set, it is
-                    used to override `version`. PIPCL_CHANGE_VERSIONS should
-                    contain one or more lines matching:
-                        <package-name-regex> <new-version>
-                    If any line's <package-name-regex> matches <name>, then
-                    <version> is changed to the line's <new-version>.
-                    
-                    Unlike with `requires_dist` it does not make sense to have
-                    non-exact version number here, so <new-version> must start
-                    with '=='.
-
-                    For example if foo/ contains a package called foo that uses
-                    pipcl, then this::
-                    
-                        $ export PIPCL_CHANGE_VERSIONS='
-                        > ^foo$ ==1.2.3.4
-                        > ^bar$ ==3.4.5
-                        '
-                        $ pip wheel foo/
-                        ...
-                        $
-                    
-                    * Will create a foo wheel with version 1.2.3.4,
-                      regardless of what version is specified in foo/setup.py.
-                    * Any dependency of package foo on package bar,
-                      will be changed to `bar==3.4.5`.
-
-                    Note that if <package-name-regex> is not in the form `^...$`,
-                    it may match extra unintended package names.
+                Is overridden by PIPCL_CHANGE_VERSIONS if it has a match for <name>.
+                
+                * See version_override() for details.
                 
                 https://packaging.python.org/en/latest/specifications/core-metadata/#version
             
@@ -576,9 +549,10 @@ class Package:
                 A string or list of strings, Python packages required
                 at runtime. None items are ignored.
                 
-                If environment variable PIPCL_CHANGE_VERSIONS is set, version
-                numbers for matching items in <requires_dist> will be
-                overridden - see description of <version> for details.
+                Each item is modified by PIPCL_CHANGE_VERSIONS if it contains a
+                match.
+                
+                * See `version_override()` for details.
                 
                 https://packaging.python.org/en/latest/specifications/core-metadata/#requires-dist-multiple-use
             
@@ -740,6 +714,15 @@ class Package:
             wheel_compresslevel:
                 See zipfile.ZipFile()'s `compresslevel` arg.
         
+        Modification of `get_requires_for_build_wheel()` by PIPCL_CHANGE_VERSIONS:
+        
+        * If setup.py has a `get_requires_for_build_wheel()` function,
+          its returned list will be modified by PIPCL_CHANGE_VERSIONS.
+        * See `version_override()` for details.
+        * This only works if `get_requires_for_build_wheel()` is already defined when pipcl.Package is created.
+        * Typically this means that `get_requires_for_build_wheel()` should be defined in setup.py,
+          before it does `p = pipcl.Package(...)`.
+        
         Metadata `License-File`:
             This is not specified with a `license_file` argument.
             
@@ -867,12 +850,15 @@ class Package:
         log(f'{PIPCL_CHANGE_VERSIONS=}')
         if PIPCL_CHANGE_VERSIONS:
             # Override package version.
-            name2, version2 = version_override_single(self.name, PIPCL_CHANGE_VERSIONS)
-            if name2:
-                assert name2 == self.name
-                assert version2.startswith('==')
+            name2 = version_override(self.name)
+            assert name2.startswith(name)
+            if name2 != self.name:
+                version2 = name2[len(name):]
+                assert version2.startswith('=='), (
+                        f'Override for package {self.name=} {self.version=} must start with `==`: {version2=}'
+                        )
                 version3 = version2[2:]
-                log(f'Changing {self.version=} to {version3=}.')
+                log(f'Changing {self.name!r} version {self.version!r} to {version3!r}.')
                 self.version = version3
             _assert_version_pep_440(self.version)
 
@@ -884,7 +870,7 @@ class Package:
                     requires_dist2 = [requires_dist2]
                 else:
                     requires_dist2 = list(requires_dist2)
-                requires_dist3 = version_override_multiple(requires_dist2, PIPCL_CHANGE_VERSIONS)
+                requires_dist3 = version_override_multiple(requires_dist2)
                 self.requires_dist = requires_dist3
         
             # Override our caller's get_requires_for_build_wheel().
@@ -896,7 +882,7 @@ class Package:
                 def grfbw_wrap(config_settings=None):
                     log(f'Wrapping get_requires_for_build_wheel().')
                     ret1 = grfbw(config_settings=config_settings)
-                    ret2 = version_override_multiple(ret1, PIPCL_CHANGE_VERSIONS)
+                    ret2 = version_override_multiple(ret1)
                     log(f'{ret1=}.')
                     log(f'{ret2=}.')
                     if ret2 != ret1:
@@ -924,6 +910,10 @@ class Package:
         Also called by `handle_argv()` to handle the `bdist_wheel` command.
 
         Returns leafname of generated wheel within `wheel_directory`.
+        
+        If PIPCL_PREBUILT_WHEEL_<wheel_name> is set to <value>, we obtain the
+        wheel with `pip wheel <value>` instead of attempting to build it using
+        `fn_build()` etc.
         '''
         log2(
                 f' wheel_directory={wheel_directory!r}'
@@ -1895,70 +1885,57 @@ class Package:
 _extensions_to_py_limited_api = dict()
 
 
-def make_overrides(overrides):
+def version_override(name):
     '''
-    Returns <overrides> if already a list, or a list of (regex, suffix) pairs
-    obtained by splitting overrides into lines of '<regex> <suffix>' pairs.
-    '''
-    if isinstance(overrides, list):
-        return overrides
-    else:
-        assert isinstance(overrides, str)
-        ret = list()
-        if not overrides:
-            return ret
-        for line in overrides.split('\n'):
-            if not line:
-                continue
-            nv = line.split(' ')
-            assert len(nv) == 2, f'Incorrect line in {overrides=}, should be `<regex> <version>`: {line!r}'
-            regex, suffix = nv
-            ret.append((regex, suffix))
-        return ret
+    Returns ``<name>`` with the pip-style version suffix potentially replaced or
+    set according to environment variable ``PIPCL_CHANGE_VERSIONS``.
 
+    ``PIPCL_CHANGE_VERSIONS`` should contain newline and/or comma-separated
+    items, each consisting of a space-separated ``(<package-name-regex>
+    <new-version>)`` pair.
 
-def version_override_single(name, overrides):
-    '''
-    If <overrides> has a match for <name>, we return (name, suffix), e.g.
-    ('foo', '==1.2.3'). Otherwise return (None, None).
+    We look for the first match of ``<package-name-regex>`` against ``<name-base>``
+    (where ``<name-base>`` is ``<name>`` with any version information stripped).
+
+    If found, we return ``<name-base><new-version>``.
+
+    Otherwise we return ``<name>``.
     
-    name:
-        Package name, may contain suffix such as `==1.2.3`, which is ignored.
-    overrides:
-        Something that can be passed to make_overrides().
+    For example if::
+    
+        PIPCL_CHANGE_VERSIONS='^pipcl_test_bar$ ==7.8.9,example-package-NAME ==0.0.1'
+    
+    Then ``version_override('pipcl_test_bar')`` and
+    ``version_override_('pipcl_test_bar>=9.8.7')`` will both return
+    ``pipcl_test_bar==7.8.9``.
     '''
-    overrides2 = make_overrides(overrides)
+    PIPCL_CHANGE_VERSIONS = os.environ.get('PIPCL_CHANGE_VERSIONS')
+    if not PIPCL_CHANGE_VERSIONS:
+        return name
+    items = list()
+    for item in re.split('[\n,]+', PIPCL_CHANGE_VERSIONS):
+        if not item:
+            continue
+        nv = item.split(' ')
+        assert len(nv) == 2, f'Incorrect item in PIPCL_CHANGE_VERSIONS, should be `<regex> <version>`: {item!r}'
+        regex, suffix = nv
+        items.append((regex, suffix))
+    
     name_requirement = packaging.requirements.Requirement(name)
-    for regex, suffix in overrides2:
-        m = re.match(regex, name_requirement.name)
-        if m:
-            return (name_requirement.name, suffix)
-    return None, None
+    for regex, suffix in items:
+        if re.match(regex, name_requirement.name):
+            return f'{name_requirement.name}{suffix}'
+    return name
     
 
-def version_override_multiple(names, overrides):
+def version_override_multiple(names):
     '''
-    Returns copy of list of names, overriding version numbers according to
-    <overrides>.
+    Returns copy of list of names, modifying each item with version_override().
     '''
-    overrides2 = make_overrides(overrides)
-    names2 = list()
-    for name in names:
-        name2, suffix = version_override_single(name, overrides2)
-        if name2:
-            names2.append(f'{name2}{suffix}')
-        else:
-            names2.append(name)
+    names2 = [version_override(name) for name in names]
     if names2 != names:
         log(f'Changing {names=} to {names2=}.')
     return names2
-
-
-def version_override_(name):
-    PIPCL_CHANGE_VERSIONS = os.environ.get('PIPCL_CHANGE_VERSIONS')
-    name, suffix = version_override_single(name, PIPCL_CHANGE_VERSIONS)
-    if name:
-        return suffix
 
 
 def build_extension(
