@@ -34,9 +34,11 @@ def test_change_versions():
         If <grfbw_version> is specified:
         
             We also create a get_requires_for_build_wheel() fn that returns
-            'example-package-NAME==<grfbw_version>' (`example-package-NAME` is
-            a dummy package on pypi.prg for which versions 0.0.1 and 0.0.3 are
-            available).
+            'example-package-NAME==<grfbw_version>'.
+
+            `example-package-NAME` is a dummy package on pypi.prg
+            for which versions 0.0.1 and 0.0.3 are available - see
+            https://pypi.org/project/example-package-NAME.
 
             And at runtime our `build()` function asserts that the specified
             version of `example-package-NAME` is installed. Except if
@@ -174,19 +176,23 @@ def test_change_versions():
     
     # Check PIPCL_CHANGE_VERSIONS changes version and requires_dist correctly.
     if 1:
-        clean()
-        env_extra=dict(
-                PIPCL_CHANGE_VERSIONS=textwrap.dedent('''
+        for PIPCL_CHANGE_VERSIONS in (
+                textwrap.dedent('''
                     ^pipcl_test_bar$ ==7.8.9
                     example-package-NAME ==0.0.1
                     '''),
-                example_package_NAME_OVERRIDE='0.0.1',
-                )
-        version_bar = build_wheel('pipcl_test_bar', env_extra=env_extra)
-        version_foo = build_wheel('pipcl_test_foo', env_extra=env_extra)
-        assert version_foo == '1.2.3'
-        assert version_bar == '7.8.9'
-        install('pipcl_test_foo')
+                '^pipcl_test_bar$ ==7.8.9,example-package-NAME ==0.0.1',
+                ):
+            clean()
+            env_extra=dict(
+                    PIPCL_CHANGE_VERSIONS=PIPCL_CHANGE_VERSIONS,
+                    example_package_NAME_OVERRIDE='0.0.1',
+                    )
+            version_bar = build_wheel('pipcl_test_bar', env_extra=env_extra)
+            version_foo = build_wheel('pipcl_test_foo', env_extra=env_extra)
+            assert version_foo == '1.2.3'
+            assert version_bar == '7.8.9'
+            install('pipcl_test_foo')
     
     # Check that we get error if we specify different bar versions
     # when building foo vs bar.
