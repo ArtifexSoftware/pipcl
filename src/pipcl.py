@@ -1,5 +1,5 @@
 '''
-Python packaging operations, including PEP-517 support, for use by a
+Python packaging backend operations, including PEP-517 support, for use by a
 ``setup.py`` script.
 
 Overview:
