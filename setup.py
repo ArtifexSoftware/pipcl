@@ -49,7 +49,7 @@ def sdist():
 
 p = pipcl.Package(
         'pipcl',
-        version = '13',
+        version = '14',
         requires_dist=[
                 'filelock',
                 'packaging',
