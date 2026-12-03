@@ -397,7 +397,7 @@ class Package:
             fn_clean = None,
             fn_sdist = None,
             
-            pure=False,
+            pure=None,
             py_limited_api = None,
             
             tag_python = None,
@@ -672,6 +672,10 @@ class Package:
                 `pyproject.toml`; we enforce this with a Python assert.
 
             pure:
+                If None (the default) we infer the value from the filenames
+                returned from `fn_build()` - we use true iff no files have
+                suffixes such as .so, .dll etc.
+
                 If true we mark wheels as pure python - for example default
                 wheel tag will be `py3-none-any`.
 
@@ -1029,9 +1033,20 @@ class Package:
 
             # Add the files returned by fn_build().
             #
+            pure = True
             for item in items:
                 from_, (_to_abs, to_rel) = self._fromto(item)
                 add(from_, to_rel)
+                if to_rel.endswith(('.so', '.dll', '.lib', '.dylib')):
+                    pure = False
+            log(f'Inferred from fn_build() files suffixes: {pure=}.')
+            if self.pure is None:
+                self.pure = pure
+            else:
+                if pure != self.pure:
+                    warnings.warn(
+                        f'Package was specified with pure={self.pure!r} but filenames imply {pure=}.'
+                        )
 
             # Add <name>-<version>.dist-info/WHEEL.
             #
