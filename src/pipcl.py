@@ -42,8 +42,6 @@ import hashlib
 import inspect
 import io
 import os
-import packaging.licenses
-import packaging.requirements
 import pickle
 import platform
 import re
@@ -57,7 +55,12 @@ import tarfile
 import tempfile
 import textwrap
 import time
+import warnings
 import zipfile
+
+import filelock
+import packaging.licenses
+import packaging.requirements
 
 try:
     import wdev
@@ -3848,7 +3851,50 @@ def _macos_fixup_platform_tag(tag):
     ret = f'macosx_{a}_{b}'
     #log0(f'Changing from {tag=} to {ret=}.')
     return ret
+
+
+def piprepo(path):
+    '''
+    Creates <path>/simple/ as a pypi-style repository of python packages, for
+    all wheels in <path>/.
     
+    See:
+        https://packaging.python.org/en/latest/specifications/simple-repository-api
+    
+    We do not include `#<hashname>=<hashvalue>` in links.
+    
+    This is a simple replacement for the old ``piprepo`` package on pypi, which
+    was removed in late 2026.
+    '''
+    with filelock.FileLock(f'{path}/simple.lock'):
+        fs_ensure_empty_dir(f'{path}/simple')
+        with open(f'{path}/simple/index.html', 'w') as f:
+            print(f'<!DOCTYPE html>', file=f)
+            print(f'<html>', file=f)
+            print(f'<body>', file=f)
+
+            name_to_leafs = dict()
+
+            for p in glob.glob(f'{path}/*.whl'):
+                leaf = os.path.basename(p)
+                name, _version, _build_number, _tags = packaging.utils.parse_wheel_filename(leaf)
+                name_to_leafs.setdefault(name, list()).append(leaf)
+
+            for name, leafs in name_to_leafs.items():
+                print(f'<a href="{name}/">{name}</a><br>', file=f)
+                os.mkdir(f'{path}/simple/{name}/')
+                with open(f'{path}/simple/{name}/index.html', 'w') as fp:
+                    print(f'<!DOCTYPE html>', file=fp)
+                    print(f'<html>', file=fp)
+                    print(f'<body>', file=fp)
+                    for leaf in leafs:
+                        print(f'<a href="../../{leaf}">{leaf}</a><br>', file=fp)
+                    print(f'</body>', file=fp)
+                    print(f'</html>', file=fp)
+
+            print(f'</body>', file=f)
+            print(f'</html>', file=f)
+
 
 # Internal helpers.
 #

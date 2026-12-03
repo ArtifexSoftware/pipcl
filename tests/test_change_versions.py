@@ -18,13 +18,12 @@ def test_change_versions():
     pipcl.fs_ensure_empty_dir(path_test)
     
     # Prepare a pip repo.
-    pipcl.run(f'pip install --upgrade piprepo "setuptools<81"', prefix='pip install piprepo: ')
     pip_index_url = f'file://{os.path.abspath(path_wheelhouse)}/simple'
     pip_index_url = pip_index_url.replace('\\', '/')
     
     # Add pipcl wheel to pip repo.
     pipcl.run(f'pip wheel -w {path_wheelhouse} {g_root}', prefix='pip wheel pipcl: ')
-    pipcl.run(f'piprepo build {path_wheelhouse}', prefix='piprepo build: ')
+    pipcl.piprepo(path_wheelhouse)
     
     def make_project(name, version, requires_dist=None, grfbw_version=None):
         '''
@@ -138,7 +137,7 @@ def test_change_versions():
         wheel_leaf = os.path.basename(wheel)
         m = re.match(f'{name}-([^-]+)-.*.whl', wheel_leaf)
         wheel_version = m.group(1)
-        pipcl.run(f'piprepo build {path_wheelhouse}', prefix='piprepo build: ')
+        pipcl.piprepo(path_wheelhouse)
         return wheel_version
     
     def install(name, check=1):

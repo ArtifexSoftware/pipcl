@@ -20,9 +20,8 @@ def test_project():
     pipcl.fs_ensure_empty_dir(path_test)
     
     pipcl.log('## Prepare a piprepo containing a pipcl wheel.')
-    pipcl.run(f'pip install --upgrade piprepo "setuptools<81"', prefix='pip install piprepo: ')
     pipcl.run(f'pip wheel -w {path_test}/wheelhouse {g_root}', prefix='pip wheel pipcl: ')
-    pipcl.run(f'piprepo build {path_test}/wheelhouse', prefix='piprepo build: ')
+    pipcl.piprepo(f'{path_test}/wheelhouse')
     pip_index_url = f'file://{os.path.abspath(path_test)}/wheelhouse/simple'
     pip_index_url = pip_index_url.replace('\\', '/')
     

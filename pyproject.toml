@@ -1,4 +1,10 @@
 [build-system]
-    requires = ['packaging', 'sphinx', 'pip', 'autodocsumm']
+    requires = [
+            'autodocsumm',
+            'filelock',
+            'packaging',
+            'pip',
+            'sphinx',
+            ]
     build-backend = "setup"
     backend-path = [".", "src"]

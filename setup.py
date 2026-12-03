@@ -50,7 +50,11 @@ def sdist():
 p = pipcl.Package(
         'pipcl',
         version = '13',
-        requires_dist=['pip', 'packaging'],
+        requires_dist=[
+                'filelock',
+                'packaging',
+                'pip',
+                ],
         description='README.rst',
         summary='Python packaging operations, including PEP-517 support, for use by a setup.py script.',
         author='Artifex',
