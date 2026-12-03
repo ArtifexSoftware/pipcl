@@ -1,4 +1,7 @@
+import os
 import sys
+import tempfile
+
 
 try:
     import pipcl
@@ -10,10 +13,34 @@ except ImportError:
 
 
 def build():
-    return [
+    ret = [
             ('src/pipcl.py', 'pipcl/__init__.py'),
             ('src/wdev.py', 'pipcl/wdev.py'),
             ]
+    if os.environ.get('PIPCL_BUILD_DOCS') != '0':
+        # Also include docs. We run sphinx-build in a separate venv.
+        with tempfile.TemporaryDirectory(prefix='pipcl-') as dir_path:
+            prefix = 'setup.py:build():docs: '
+            pipcl.run([
+                    sys.executable,
+                    '-m',
+                    'venv',
+                    dir_path,
+                    ],
+                    prefix=prefix,
+                    )
+            if pipcl.windows():
+                command = f'{dir_path}/Scripts/activate'
+            else:
+                command = f'. {dir_path}/bin/activate'
+            command += ' && pip install sphinx && sphinx-build -M html docs docs/_build'
+            pipcl.run(command, prefix=prefix)
+        top = 'docs/_build/html/'
+        for dirpath, dirnames, filenames in os.walk(top):
+            for filename in filenames:
+                path = f'{dirpath}/{filename}'
+                ret.append((path, f'pipcl/docs/{dirpath[len(top):]}/'))
+    return ret
 
 
 def sdist():

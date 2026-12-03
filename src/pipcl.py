@@ -5199,14 +5199,32 @@ def venv_enter_cmd(venv_name):
         return f'. {venv_name}/bin/activate'
 
 
+def _make_docs():
+    '''
+    Build pipcl sphinx docs. Intended to be run in pipcl checkout,
+    not in a venv containing pipcl.
+    '''
+    top = os.path.normpath(f'{__file__}/../../')
+    with tempfile.TemporaryDirectory(prefix='pipcl-') as dir_path:
+        run([sys.executable, '-m', 'venv', dir_path])
+        command = ''
+        if windows():
+            command += f'{dir_path}/Scripts/activate'
+        else:
+            command += f'. {dir_path}/bin/activate'
+        command += f' && pip install sphinx filelock packaging && sphinx-build -M html {top}/docs {top}/docs/_build'
+        run(command)
+
+
 if __name__ == '__main__':
-    # Internal-only limited command line support, used if
-    # graal_legacy_python_config is true.
+    # Internal-only limited command line support
     #
     includes_, ldflags = sysconfig_python_flags()
-    if len(sys.argv) == 1:
+    if sys.argv[1:] == ['ticker']:
         run('sleep 4', ticker=0.5, timeout=0)
         run('sleep 3', ticker=0.25, timeout=0)
+    elif sys.argv[1:] == ['docs']:
+        _make_docs()
     elif sys.argv[1] == '--doctest':
         import doctest
         if sys.argv[2:]:

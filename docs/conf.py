@@ -22,9 +22,12 @@ author = 'Julian Smith'
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
 
 extensions = [
+        'sphinx.ext.duration',
+        'sphinx.ext.doctest',
+        
         'sphinx.ext.autodoc',
         'sphinx.ext.autosummary',
-        'autodocsumm',
+        'autodocsumm',  # https://pypi.org/project/autodocsumm/
         
         # Understand Google-style doc-comments. See
         # https://sphinx-rtd-tutorial.readthedocs.io/en/latest/docstrings.html
@@ -40,17 +43,29 @@ exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store']
 # -- Options for HTML output -------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
 
-html_theme = 'alabaster'
+html_theme = 'classic'
 html_static_path = ['_static']
 
 import os
+import shutil
 import sys
 import subprocess
 
 root = os.path.normpath(f'{__file__}/../..')
 
 subprocess.run(f'pip install autodocsumm', shell=1, check=1)
-subprocess.run(f'pip install {root}', shell=1, check=1)
+
+# Create fake pipcl install so that sphinx can import pipcl.
+#
+# Would prefer to pip install pipcl, but this fails with recursive building of
+# pipcl if setup.py:build() attempts to build docs (even in a separate venv).
+temp_pipcl = f'{root}/_temp/pipcl'
+shutil.rmtree(temp_pipcl, ignore_errors=1)
+os.mkdir(temp_pipcl)
+shutil.copy2(f'{root}/src/pipcl.py', f'{temp_pipcl}/__init__.py')
+shutil.copy2(f'{root}/src/wdev.py', f'{temp_pipcl}/')
+sys.path.insert(0, f'{root}/_temp')
+        
 
 autoclass_content = 'both'
 maximum_signature_line_length = 40
