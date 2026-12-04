@@ -5249,14 +5249,24 @@ def _make_docs():
     '''
     top = os.path.normpath(f'{__file__}/../../')
     with tempfile.TemporaryDirectory(prefix='pipcl-') as dir_path:
+        dir_path = f'{top}/../pylocal'
         run([sys.executable, '-m', 'venv', dir_path])
-        command = ''
+        venv_prefix = ''
         if windows():
-            command += f'{dir_path}/Scripts/activate'
+            venv_prefix = f'{dir_path}/Scripts/activate'
         else:
-            command += f'. {dir_path}/bin/activate'
-        command += f' && pip install sphinx filelock packaging && sphinx-build -M html {top}/docs {top}/docs/_build'
-        run(command)
+            venv_prefix += f'. {dir_path}/bin/activate'
+        run(f'{venv_prefix} && pip install sphinx filelock packaging sphinx-intl')
+        if 0:
+            run(f'{venv_prefix} && sphinx-build -M gettext {top}/docs {top}/docs/_build')
+            run(f'{venv_prefix} && sphinx-intl update -p {top}/docs/_build/gettext/ -l de -l ja -d {top}/docs/_build/locale')
+            run(f'{venv_prefix} && sphinx-build -M html {top}/docs {top}/docs/_build/de')
+            #run(f'{venv_prefix} && sphinx-build -b html . docs/_build/html/en -D language=en {top}/docs {top}/docs/_build')
+            #run(f'{venv_prefix} && sphinx-build -b html docs docs/_build/html/de -D language=de -d {top}/docs/_build/locale')
+        else:
+            run(f'sphinx-build -M gettext . _build')
+            run(f'{venv_prefix} && sphinx-intl update -p _build/gettext -l de -l ja')
+            run(f'{venv_prefix} && sphinx-build -a -b html -D language=de . _build/html/de')
 
 
 if __name__ == '__main__':
