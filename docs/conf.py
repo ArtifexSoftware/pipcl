@@ -70,3 +70,7 @@ sys.path.insert(0, f'{root}/_temp')
 autoclass_content = 'both'
 maximum_signature_line_length = 40
 default_role = 'any'
+
+locale_dirs = ['locale']  # Appears to have no effect.
+gettext_compact = False
+language = 'de'
