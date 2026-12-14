@@ -855,7 +855,6 @@ class Package:
         
         # Override version numbers if PIPCL_CHANGE_VERSIONS is set.
         PIPCL_CHANGE_VERSIONS = os.environ.get('PIPCL_CHANGE_VERSIONS')
-        log(f'{PIPCL_CHANGE_VERSIONS=}')
         if PIPCL_CHANGE_VERSIONS:
             # Override package version.
             name2 = version_override(self.name)
@@ -2786,7 +2785,12 @@ def git_info( directory):
     # Defender appears to cause problems. See:
     #   https://www.reddit.com/r/sysadmin/comments/1msxc9o/git_commands_freezing_for_210_seconds_on_windows/
     #
-    detached_head = run(f'cd {directory} && git symbolic-ref -q HEAD', check=0)
+    detached_head = run(
+            f'cd {directory} && git symbolic-ref -q HEAD',
+            check=0,
+            verbose=0,
+            out=subprocess.DEVNULL,
+            )
     
     e, out = run_git(f'cd {directory} && git --no-pager log -1 --pretty=oneline')
     if not e:
@@ -3351,6 +3355,7 @@ def run(
             Where to write output. Single item or list/tuple of items. Each item
             can be a callable or an object with .write() and .flush() members.
             Special value 'log' writes to `pipcl.log()`.
+            Special value subprocess.DEVNULL swallows all output.
             Default is 'log', or None if <capture> is true.
         tee:
             Name of file to also write to. We refuse to overwrite existing file.
@@ -3454,6 +3459,8 @@ def run(
                     if not _log_text_line_start:
                         write2('\n')
                 cleanup.append(log_cleanup)
+            elif out[i] == subprocess.DEVNULL:
+                pass
             else:
                 out[i] = (o.write, o.flush)
 
@@ -3466,7 +3473,7 @@ def run(
                     flush2()    # pylint: disable=not-callable
 
         # pylint: disable=too-many-nested-blocks
-        if prefix or ticker or out!=[sys.stdout]:
+        if prefix or ticker or (out!=[sys.stdout] and out!=[subprocess.DEVNULL]):
             # Use explicit read loop from child process.
             if platform.system() == 'Windows':
                 # The `selectors` module does not support pipes.
@@ -3543,12 +3550,21 @@ def run(
                 return (e, capture_text) if capture else e
         else:
             # Simple case - we can simply call subprocess.run().
+            if capture:
+                stdout = subprocess.PIPE
+                stderr=subprocess.STDOUT
+            elif out == [subprocess.DEVNULL]:
+                stdout = subprocess.DEVNULL
+                stderr = subprocess.STDOUT
+            else:
+                stdout = None
+                stderr = None
             cp = subprocess.run(
                     command2,
                     cwd=cwd,
                     shell=True,
-                    stdout=subprocess.PIPE if capture else None,
-                    stderr=subprocess.STDOUT if capture else None,
+                    stdout=stdout,
+                    stderr=stderr,
                     check=check,
                     encoding=encoding,
                     errors=errors,
@@ -5263,10 +5279,28 @@ def _make_docs():
             run(f'{venv_prefix} && sphinx-build -M html {top}/docs {top}/docs/_build/de')
             #run(f'{venv_prefix} && sphinx-build -b html . docs/_build/html/en -D language=en {top}/docs {top}/docs/_build')
             #run(f'{venv_prefix} && sphinx-build -b html docs docs/_build/html/de -D language=de -d {top}/docs/_build/locale')
-        else:
-            run(f'sphinx-build -M gettext . _build')
-            run(f'{venv_prefix} && sphinx-intl update -p _build/gettext -l de -l ja')
-            run(f'{venv_prefix} && sphinx-build -a -b html -D language=de . _build/html/de')
+        elif 1:
+            # This works, must be run with cwd=pipcl/docs.
+            run(f'{venv_prefix} && cd {top}/docs && sphinx-build -M gettext . _build')
+            run(f'{venv_prefix} && cd {top}/docs && sphinx-intl update -p _build/gettext -l de -l ja')
+            run(f'{venv_prefix} && cd {top}/docs && sphinx-build -a -b html -D language=de . _build/html/de')
+        elif 0:
+            run(f'sphinx-build -M gettext . docs/_build2')
+            run(f'{venv_prefix} && sphinx-intl -c docs/conf.py update -p docs/_build2/gettext -l de -l ja')
+            run(f'{venv_prefix} && sphinx-build -a -b html -D language=de . docs/_build2/html/de')
+        
+        
+        # pip install po-translate-ai
+        # po-translate --source en --target de docs/locale/de
+        # po-translate --source en --target de docs/locale/de/LC_MESSAGES/index.po
+        # Error: Lingva error: <urlopen error [Errno 111] Connection refused>
+        #
+        # This works, but rate limited.
+        # po-translate --service mymemory --source en --target de docs/locale/de/LC_MESSAGES/index.po
+        #
+        # pip install gpt-po-translator
+        
+        # https://mymemory.translated.net/
 
 
 if __name__ == '__main__':

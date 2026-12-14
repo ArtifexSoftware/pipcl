@@ -17,7 +17,7 @@ def build():
             ('src/pipcl.py', 'pipcl/__init__.py'),
             ('src/wdev.py', 'pipcl/wdev.py'),
             ]
-    if os.environ.get('PIPCL_BUILD_DOCS') != '0':
+    if os.environ.get('PIPCL_BUILD_DOCS') == '1':
         # Also include docs. We run sphinx-build in a separate venv.
         with tempfile.TemporaryDirectory(prefix='pipcl-') as dir_path:
             prefix = 'setup.py:build():docs: '

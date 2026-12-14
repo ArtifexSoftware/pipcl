@@ -13,6 +13,7 @@
 #   * sphinx-build -M html docs docs/_build
 #   * firefox docs/_build/html/index.html
 #
+import sys
 
 project = 'pipcl'
 copyright = '2026, Artifex'
@@ -20,6 +21,8 @@ author = 'Julian Smith'
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
+
+sys.path.append('.')
 
 extensions = [
         'sphinx.ext.duration',
@@ -33,6 +36,8 @@ extensions = [
         # https://sphinx-rtd-tutorial.readthedocs.io/en/latest/docstrings.html
         #
         'sphinx.ext.napoleon',
+        
+        'tree_plugin',
         ]
 
 templates_path = ['_templates']
@@ -48,7 +53,6 @@ html_static_path = ['_static']
 
 import os
 import shutil
-import sys
 import subprocess
 
 root = os.path.normpath(f'{__file__}/../..')
@@ -61,7 +65,7 @@ subprocess.run(f'pip install autodocsumm', shell=1, check=1)
 # pipcl if setup.py:build() attempts to build docs (even in a separate venv).
 temp_pipcl = f'{root}/_temp/pipcl'
 shutil.rmtree(temp_pipcl, ignore_errors=1)
-os.mkdir(temp_pipcl)
+os.makedirs(temp_pipcl, exist_ok=True)
 shutil.copy2(f'{root}/src/pipcl.py', f'{temp_pipcl}/__init__.py')
 shutil.copy2(f'{root}/src/wdev.py', f'{temp_pipcl}/')
 sys.path.insert(0, f'{root}/_temp')
@@ -71,6 +75,7 @@ autoclass_content = 'both'
 maximum_signature_line_length = 40
 default_role = 'any'
 
-locale_dirs = ['locale']  # Appears to have no effect.
+locale_dirs = ['locale']
 gettext_compact = False
-language = 'de'
+#language = 'de'
+
