@@ -664,6 +664,9 @@ class Package:
                 Used as `zipfile.ZipFile()`'s `compression` parameter when
                 creating wheels.
 
+            wheel_compresslevel:
+                The compression level passed to `zipfile.ZipFile()`.
+
         Occurrences of `None` in lists are ignored.
         '''
         assert name
@@ -916,7 +919,9 @@ class Package:
             if isinstance(to_rel, str):
                 to_maxlen = max(to_maxlen, len(to_rel))
         record = _Record()
-        with zipfile.ZipFile(path, 'w', self.wheel_compression, self.wheel_compresslevel) as z:
+        with zipfile.ZipFile(
+                path, 'w', self.wheel_compression, compresslevel=self.wheel_compresslevel
+                ) as z:
 
             def add(from_, to_):
                 if isinstance(from_, str):

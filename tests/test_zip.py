@@ -31,3 +31,15 @@ def test_zipfile_writestr():
     else:
         # Extracted mode is modified by umask.
         assert (st.st_mode & mode) == mode
+
+
+def test_wheel_compression_level(tmp_path):
+    package = pipcl.Package(
+            "example", "1.0",
+            wheel_compresslevel=0,
+            )
+    name = package.build_wheel(str(tmp_path))
+    with zipfile.ZipFile(tmp_path / name) as zf:
+        info = zf.getinfo("example-1.0.dist-info/RECORD")
+        assert info.compress_type == zipfile.ZIP_DEFLATED
+        assert info.compress_size >= info.file_size
