@@ -664,6 +664,9 @@ class Package:
                 Used as `zipfile.ZipFile()`'s `compression` parameter when
                 creating wheels.
 
+        Set `SOURCE_DATE_EPOCH` to a Unix timestamp to give every member of
+        the wheel that timestamp in UTC, within the limits of the ZIP format.
+
         Occurrences of `None` in lists are ignored.
         '''
         assert name
@@ -920,7 +923,9 @@ class Package:
 
             def add(from_, to_):
                 if isinstance(from_, str):
-                    z.write(from_, to_)
+                    info = _wheel_zipinfo(z, to_, path=from_)
+                    with open(from_, 'rb') as src, z.open(info, 'w') as dst:
+                        shutil.copyfileobj(src, dst)
                     record.add_file(from_, to_, to_maxlen=to_maxlen)
                 elif isinstance(from_, bytes):
                     zipfile_writestr(z, to_, from_, 0o644)
@@ -4547,22 +4552,30 @@ def install_dir(root=None):
         return root2
 
 
-def zipfile_writestr(zf, name, contents, unix_permissions=0o600):
-    '''
-    Alternative to `zipfile.ZipFile.writestr()`, which allows control over
-    permissions. Our default 0o600 matches `zipfile.ZipFile.writestr()`.
-    '''
-    # There isn't a good way of setting permissions, zipfile seems very badly
-    # designed here.
-    zipinfo = zipfile.ZipInfo(
-            filename = name,
-            date_time = time.localtime(time.time())[:6],
-            )
+def _wheel_zipinfo(zf, name, *, path=None):
+    epoch = os.environ.get('SOURCE_DATE_EPOCH')
+    if path is None:
+        zipinfo = zipfile.ZipInfo(name, time.localtime(time.time())[:6])
+    else:
+        zipinfo = zipfile.ZipInfo.from_file(path, name, strict_timestamps=epoch is None)
+    if epoch is not None:
+        # Clamp to ZIP's range of 1980-01-01 through 2107-12-31 UTC.
+        zip_epoch = min(max(int(epoch), 315532800), 4354819199)
+        zipinfo.date_time = time.gmtime(zip_epoch)[:6]
     zipinfo.compress_type = zf.compression
     if python_version_tuple() >= (3, 13):
         zipinfo.compress_level = zf.compresslevel
     else:
         zipinfo._compresslevel = zf.compresslevel
+    return zipinfo
+
+
+def zipfile_writestr(zf, name, contents, unix_permissions=0o600):
+    '''
+    Alternative to `zipfile.ZipFile.writestr()`, which allows control over
+    permissions. Our default 0o600 matches `zipfile.ZipFile.writestr()`.
+    '''
+    zipinfo = _wheel_zipinfo(zf, name)
     zipinfo.external_attr = unix_permissions << 16
     zf.writestr(zipinfo, contents)
 
